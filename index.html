@@ -1,4 +1,70 @@
 <!DOCTYPE html>
-<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fox de kitten</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;background:#b9a995;color:#2c2320;font:600 20px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;padding:24px}</style></head>
-<body><p>Fox slaapt nog even.<br>Morgen kun je hier spelen.</p></body></html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Fox">
+<link rel="apple-touch-icon" href="icoon.png"><link rel="icon" href="icoon.png">
+<title>Fox de kitten</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#b9a995;color:#2c2320;font:600 16px/1.35 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-4px}
+header{position:fixed;top:12px;left:14px;right:14px;pointer-events:none;max-width:460px;display:grid;gap:10px}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+button{pointer-events:auto;min-height:46px;padding:0 15px;border:0;border-radius:23px;background:#fffaf2;color:#2c2320;font:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #f26a21;outline-offset:2px}
+.rol{display:flex;background:#fffaf2;border-radius:25px;padding:3px;justify-self:start}
+.rol button{min-height:44px;background:none}.rol button[aria-pressed=true],button[aria-pressed=true]{background:#4b2a86;color:#fff}
+#noden{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;background:#fffaf2e8;border-radius:16px;padding:9px 13px 12px}
+#noden div{font-size:13px}#noden i{display:block;height:9px;border-radius:5px;background:#dccfbd;margin-top:4px;overflow:hidden}
+#noden b{display:block;height:100%;border-radius:5px;background:#4b2a86;transition:width .3s}#noden .laag b{background:#f0541e}
+#stem{grid-column:1/-1;margin:0;font-size:16px}
+#mis{justify-self:start;width:min(250px,100%);background:#fffaf2ee;border-radius:16px;padding:0 12px 9px;font-size:13px;line-height:1.25;display:grid;gap:5px}#mis.dicht{width:132px}#schat{margin:0;padding-top:5px;border-top:1px solid #dccfbd}#mis.dicht #schat,#mis.dicht #doel,#mis.dicht #bonus,#mis.dicht #lawtxt{display:none}
+#mkop{white-space:nowrap;font-size:14px;margin:0 -12px -7px;padding:0 12px;min-height:44px;background:none;display:flex;align-items:center;gap:10px;text-align:left}#mkop::after{content:'';margin-left:auto;width:7px;height:7px;border:solid #2c2320;border-width:0 2px 2px 0;transform:translateY(2px) rotate(-135deg)}#mis.dicht #mkop::after{transform:translateY(-2px) rotate(45deg)}#doel{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+#doel li{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start}#doel .klaar span{text-decoration:line-through;opacity:.6}#doel em{font-style:normal;letter-spacing:1px;color:#cbbda9;white-space:nowrap}#doel em u{text-decoration:none;color:#d9720c}
+#lawbox{display:flex;gap:10px;align-items:center}#law{flex:1;height:7px;border-radius:5px;background:#dccfbd;overflow:hidden}#law b{display:block;height:100%;width:0;border-radius:5px;background:#4b2a86;transition:width .25s}#law.hoog b{background:#f0541e}
+#bonus{background:#4b2a86;color:#fff}
+#alarm{justify-self:start;width:max-content;max-width:min(300px,100%);background:#f0541e;color:#1d0f08;border-radius:16px;padding:8px 12px;font-size:15px;line-height:1.25}#alarm.veilig{background:#4b2a86;color:#fff}
+#rand{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 70px 14px #ffb347;opacity:0;transition:opacity .4s}#rand.on{opacity:1}
+#zwart{position:fixed;inset:0;background:#1b1412;color:#fffaf2;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;padding:24px;opacity:0;pointer-events:none;transition:opacity .35s}#zwart.on{opacity:1}#zwart strong{font-size:34px;line-height:1.1}#zwart span{max-width:26ch}
+#hint{margin:0;justify-self:start;max-width:calc(100% - 126px);transition:opacity .6s;background:#fffaf2e8;border-radius:16px;padding:8px 12px;font-size:14px}
+footer{position:fixed;left:14px;right:14px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+body[data-rol=zorg] .fox,body[data-rol=fox] .zorg{display:none!important}
+footer.zorg button{padding:0 13px;font-size:15px}footer.zorg{gap:7px}footer.fox{justify-content:flex-end;left:auto;width:166px}#blik{position:fixed;right:14px;top:120px;font-size:14px;padding:0 13px}.kastopen #blik{display:none!important}footer.fox button{width:79px;padding:0;min-height:74px;border-radius:37px}#hop{background:#4b2a86;color:#fff;touch-action:none}#poot,#miauw,#zit{touch-action:none}
+#say{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);background:#2c2320;color:#fff;border-radius:20px;padding:10px 18px;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;width:max-content;max-width:calc(100% - 40px)}#say.on{opacity:1}
+#stick{position:fixed;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;background:#fffaf266;border:3px solid #fffaf2;pointer-events:none}
+#stick.rust{opacity:.55}body[data-rol=zorg] #say{bottom:134px}body[data-rol=fox] #say{bottom:236px}
+#stick span{position:absolute;left:33px;top:33px;width:40px;height:40px;border-radius:50%;background:#fffaf2}
+#snd{position:fixed;right:14px;top:12px;font-size:14px;padding:0 12px}#sterren{position:fixed;right:14px;top:66px;font-size:14px;padding:0 14px}#sterren.nieuw::after{content:'';position:absolute;right:1px;top:1px;width:13px;height:13px;border-radius:50%;background:#f0541e;border:2px solid #fffaf2}body[data-rol=zorg] #sterren{top:172px}body[data-rol=zorg] #stat{top:224px}#stat{position:fixed;right:18px;top:172px;font-size:13px;opacity:.75}
+#klaar{position:fixed;inset:0;margin:auto;width:min(320px,calc(100% - 40px));height:max-content;background:#fffaf2;border-radius:24px;padding:24px;text-align:center}#klaar h2{margin:0 0 6px;font-size:26px;line-height:1.1}#klaar p{margin:0 0 16px;font-weight:500}#klaar .st{font-size:27px;letter-spacing:1px;white-space:nowrap;color:#d9720c;margin:0 0 6px;line-height:1.1}#klaar button{width:100%}#weer{background:#4b2a86;color:#fff;margin-bottom:8px}#vrij{background:#eadfce}
+#kast{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:auto;max-height:52%;background:#fffaf2;border-radius:24px 24px 0 0;padding:10px 14px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column}
+#kast .kop{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:18px}#kst2{margin-right:auto;color:#a85408}#dicht{background:#4b2a86;color:#fff}
+#spullen{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));grid-auto-rows:max-content;min-height:0;gap:8px;overflow-y:auto;touch-action:pan-y;padding:3px}
+#spullen button{padding:6px 4px 8px;border-radius:16px;background:#eadfce;display:grid;justify-items:center;gap:1px;font-size:13px;line-height:1.2}#spullen canvas{position:static;width:66px;height:66px;border-radius:12px;pointer-events:none}#spullen small{font-size:12px;font-weight:500}
+#spullen button[aria-pressed=true]{background:#4b2a86}#spullen .dichtslot canvas{filter:grayscale(1);opacity:.45}#spullen .dichtslot span{opacity:.7}
+.kastopen #sterren,.kastopen footer,.kastopen #mis,.kastopen #noden,.kastopen #hint,.kastopen #stick,.kastopen #stat,.kastopen #say{display:none!important}
+@keyframes schud{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}@media (prefers-reduced-motion:no-preference){.schud{animation:schud .15s 2}}
+#msg{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
+@media (max-width:350px){.rol button{padding:0 10px;font-size:14px}#snd{padding:0 9px;font-size:13px}footer.fox{width:146px!important}footer.fox button{width:69px!important;min-height:66px!important}#hint{font-size:13px}}@media (max-height:480px){#hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;max-width:300px}}
+#mis,.rol{transition:opacity .2s}.richt #mis,.richt .rol,.richt #hint{opacity:0!important;pointer-events:none}
+#doel .later{opacity:.72;font-weight:500}
+</style></head><body data-rol="fox">
+<canvas id="c" tabindex="0" aria-label="De woonkamer met Fox in 3D. Als Fox: links slepen of WASD om te lopen, rechts slepen om rond te kijken. Bij verzorgen: slepen om rond te kijken. Spatie: springen. E: poot."></canvas>
+<div id="rand"></div>
+<header><h1>Fox de kitten</h1>
+<div class="rol" role="group" aria-label="Kies je rol"><button id="rf" aria-pressed="true">Fox zijn</button><button id="rz" aria-pressed="false">Verzorgen</button></div>
+<section id="noden" class="zorg" aria-label="Hoe gaat het met Fox"><p id="stem">Fox wordt wakker</p>
+<div>Eten<i id="n-honger" role="meter" aria-label="Eten" aria-valuemin="0" aria-valuemax="100"><b></b></i></div><div>Vacht<i id="n-vacht" role="meter" aria-label="Vacht" aria-valuemin="0" aria-valuemax="100"><b></b></i></div><div>Energie<i id="n-energie" role="meter" aria-label="Energie" aria-valuemin="0" aria-valuemax="100"><b></b></i></div><div>Plezier<i id="n-plezier" role="meter" aria-label="Plezier" aria-valuemin="0" aria-valuemax="100"><b></b></i></div></section>
+<section id="mis" class="fox" aria-label="Missies"><button id="mkop" aria-expanded="true" aria-controls="doel"></button><ul id="doel"></ul><p id="schat"></p><div id="lawbox"><span id="lawtxt">Lawaai</span><i id="law" role="meter" aria-label="Lawaai" aria-valuemin="0" aria-valuemax="100"><b></b></i></div><button id="bonus" hidden>Bonusronde</button></section><div id="alarm" class="fox" role="alert" hidden></div><p id="hint"></p></header>
+<div id="msg">Fox wordt wakker…</div><div id="say" role="status"></div><div id="stick" hidden><span></span></div>
+<button id="snd" aria-pressed="false">Geluid aan</button><button id="sterren">0 ★</button><button id="blik" class="fox" aria-pressed="false">Zijn ogen</button><span id="stat" hidden></span>
+<div id="zwart" role="status"><strong></strong><span></span></div><footer class="zorg"><button id="eten">Voeren</button><button id="borstel" aria-pressed="false">Borstel</button><button id="ball">Balletje</button><button id="slaap">Slapen</button><button id="lamp" aria-pressed="false" hidden>Lampje</button></footer>
+<footer class="fox"><button id="miauw">Miauw</button><button id="zit">Zit</button><button id="poot">Poot</button><button id="hop">Spring</button></footer>
+<section id="kast" role="dialog" aria-label="Beloningen" hidden><div class="kop"><strong>Beloningen</strong><span id="kst2"></span><button id="dicht">Klaar</button></div><div id="spullen"></div></section>
+<div id="klaar" role="dialog" aria-labelledby="kt" hidden><h2 id="kt">Wat een boef!</h2><p class="st" id="kst"></p><p id="ktx"></p><button id="weer">Bonusronde</button><button id="vrij">Vrij rondlopen</button></div>
+<script type="importmap">{"imports":{"three":"./three/three.module.min.js","three/addons/":"./three/addons/"}}</script>
+<script src="fox-data.js"></script>
+<script type="module" src="fox.js"></script>
+</body></html>
