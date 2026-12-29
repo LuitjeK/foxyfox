@@ -1,0 +1,37 @@
+{
+ "id": "/foxyfox/",
+ "name": "Fox",
+ "short_name": "Fox",
+ "description": "Speel als Fox de kitten",
+ "lang": "nl",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "orientation": "any",
+ "background_color": "#f0a24a",
+ "theme_color": "#f0a24a",
+ "icons": [
+  {
+   "src": "icoon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icoon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icoon-rond-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

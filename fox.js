@@ -1298,7 +1298,7 @@ const onFox = () => {
     if (m2 < rad * rad) { const h = t - Math.sqrt(rad * rad - m2); if (h < bd) { bd = h; best = o.clone().addScaledVector(d, h); hitW.copy(best); best.applyMatrix4(BM[b].clone().invert()); } }
   } if (best) fox.localToWorld(hitW); return best;
 };
-const showStick = () => { const s = $('stick'), r = stick.id === null; s.hidden = role !== 'fox'; s.classList.toggle('rust', r); s.style.left = (r ? 84 : stick.ox) + 'px'; s.style.top = (r ? innerHeight - 162 : stick.oy) + 'px'; s.firstElementChild.style.transform = `translate(${stick.x * 38}px,${stick.y * 38}px)`; };
+const showStick = () => { const s = $('stick'), r = stick.id === null; s.hidden = role !== 'fox'; s.classList.toggle('rust', r); s.style.left = r ? 'calc(84px + env(safe-area-inset-left,0px))' : stick.ox + 'px'; s.style.top = r ? 'calc(100% - 162px - env(safe-area-inset-bottom,0px))' : stick.oy + 'px'; s.firstElementChild.style.transform = `translate(${stick.x * 38}px,${stick.y * 38}px)`; };
 const kijk = { d: .9, oy: .2, id: null, x: 0, y: 0, el: .38, rust: 9 };      // rechterduim: vrij rondkijken
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId); $('hint').style.opacity = 0;
@@ -1370,6 +1370,11 @@ const meow = (p = 1) => { if (!on || !ac) return; const t = ac.currentTime, o = 
 let uitGang = null; function naarBuiten() { if (uitGang?.context !== ac) { const c = ac.createDynamicsCompressor(); c.threshold.value = -12; c.knee.value = 8; c.ratio.value = 10; c.attack.value = .002; c.release.value = .12; uitGang = ac.createGain(); uitGang.gain.value = 2.6; uitGang.connect(c); c.connect(ac.destination); } return uitGang; }
 // op een iPhone met de stille stand aan zwijgt een webpagina, tenzij we zeggen dat dit afspelen is; oudere toestellen krijgen een onhoorbaar geluidje
 let stilte = null; const speelStand = aan => { try { if (navigator.audioSession) { navigator.audioSession.type = aan ? 'playback' : 'auto'; return; } } catch {} if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))) return; try { if (!stilte) { const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => { b[o + i] = c.charCodeAt(0); }); w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44); stilte = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); stilte.loop = true; stilte.setAttribute('playsinline', ''); } aan ? stilte.play()?.catch?.(() => {}) : stilte.pause(); } catch {} };
+// volledig scherm: alleen zichtbaar waar de browser het kan en het spel nog niet als app draait
+{ const d = document, e = d.documentElement, k = $('vol'), vraag = e.requestFullscreen || e.webkitRequestFullscreen, uit = d.exitFullscreen || d.webkitExitFullscreen, is = () => !!(d.fullscreenElement || d.webkitFullscreenElement), app = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  k.hidden = !vraag || !(d.fullscreenEnabled || d.webkitFullscreenEnabled) || (app && !is()) || navigator.standalone === true;
+  k.onclick = () => { try { const p = is() ? uit.call(d) : vraag.call(e, { navigationUI: 'hide' }); p?.catch?.(() => say('Volledig scherm lukt hier niet')); } catch { say('Volledig scherm lukt hier niet'); } };
+  const wis = () => { k.setAttribute('aria-pressed', is()); k.setAttribute('aria-label', is() ? 'Volledig scherm uit' : 'Volledig scherm'); }; d.addEventListener('fullscreenchange', wis); d.addEventListener('webkitfullscreenchange', wis); }
 $('snd').onclick = () => {
   on = !on; speelStand(on); $('snd').setAttribute('aria-pressed', on); try { localStorage.setItem('fox-geluid', on ? '1' : '0'); } catch {} $('snd').textContent = on ? 'Geluid: aan' : 'Geluid: uit';
   if (!ac) { try {
