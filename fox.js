@@ -28,7 +28,7 @@ const cam = new T.PerspectiveCamera(30, 1, .05, 20);
 
 // ---------- Fox: gedeelde uniforms en beweging
 const NB = D.bones.length, BM = Array.from({ length: NB }, () => new T.Matrix4()), KEYW = new T.Vector3(-.55, .78, .55).normalize();
-const U = { uT: { value: 0 }, uB: { value: BM }, uKey: { value: new T.Vector3(0, -.5, .8) }, uTouch: { value: new T.Vector3(0, 0, -9) }, uStroke: { value: new T.Vector3() }, uPress: { value: 0 }, uEye: { value: new T.Vector3() }, uMess: { value: 0 }, uZet: { value: 0 }, uShut: { value: 0 }, uLicht: { value: new T.Vector3(1, 1, 1) } };
+const U = { uT: { value: 0 }, uB: { value: BM }, uKey: { value: new T.Vector3(0, -.5, .8) }, uTouch: { value: new T.Vector3(0, 0, -9) }, uStroke: { value: new T.Vector3() }, uPress: { value: 0 }, uEye: { value: new T.Vector3() }, uMess: { value: 0 }, uZet: { value: 0 }, uGaap: { value: 0 }, uShut: { value: 0 }, uLicht: { value: new T.Vector3(1, 1, 1) } };
 const RIG = `
 uniform float uT, uPress; uniform vec3 uKey, uTouch, uStroke, uEye, uLicht;
 vec3 rig(vec3 p, mat4 k){ p += normalize(p-vec3(0.,p.y,.44)+1e-4)*.004*sin(uT*2.1)*smoothstep(.30,.42,p.z)*smoothstep(-.3,-.1,p.y); return (k*vec4(p,1.)).xyz; }`;
@@ -66,25 +66,31 @@ const tekening = (P, stap, bi, bw, col, n, haar) => { const S = (a, b, x) => { c
   return uit; };
 { const b = s => new Uint8Array(bytes(s)); shell.setAttribute('col', new T.BufferAttribute(tekening(bodyPos, 3, b(D.body.bi), b(D.body.bw), b(D.body.col), bodyPos.length / 3), 3, true)); }
 const uLayers = { value: 24 };
+const KAAK = `uniform float uGaap; varying vec2 vKa;
+vec3 kaak(vec3 p, vec3 r){ float s = smoothstep(.684,.678,r.z), m = sqrt(max(0.,1.-r.x*r.x/.0027))*smoothstep(-.50,-.55,r.y)*smoothstep(.60,.63,r.z); vKa = vec2(s, m*uGaap); float a = 1.0*s*m*uGaap, c = cos(a), q = sin(a); vec2 d = p.yz-vec2(-.50,.668); return vec3(p.x, -.50+d.x*c-d.y*q, .668+d.x*q+d.y*c); }
+`;      // de onderkaak draait open; wat tussen de lippen ligt wordt weggelaten
 const furMat = new T.ShaderMaterial({
   uniforms: { ...U, uLayers },
   vertexShader: `attribute vec3 comb, col; attribute vec4 fur; attribute float layer; uniform float uLayers, uMess, uZet;
-varying vec3 vRoot, vCol, vN, vV; varying float vH, vAo, vSh, vL; ${RIG} ${SKIN}
+varying vec3 vRoot, vCol, vN, vV; varying float vH, vAo, vSh, vL; ${RIG} ${SKIN} ${KAAK}
 void main(){ mat4 sk = skin();
   float h = layer/(uLayers-1.), L = fur.x*.25*1.05, k = uPress*exp(-dot(position-uTouch,position-uTouch)/.010);
   vec3 n = normalize(normal), c = normalize(comb+uStroke*k*1.6+uMess*(1.-k)*1.5*vec3(sin(position.y*61.+position.z*37.),sin(position.z*53.+position.x*71.),sin(position.x*67.+position.y*43.))); float lift = mix(fur.y*(1.-.6*k), 1., uZet*.85); L *= 1.+1.15*uZet;
   vec3 a = normalize(n*lift+c*(1.-lift)), b = normalize(c*.95+n*.24*lift+vec3(0.,0.,-.3));
   vec3 p = position+L*(a*(h-.45*h*h)+b*.55*h*h*(1.-.9*uZet))+n*(.0015*h+.010*uZet);
-  p = rig(p, sk); vec3 nn = normalize(mat3(sk)*n);
+  if(uGaap > .001) p = kaak(p, position); else vKa = vec2(0.); p = rig(p, sk); vec3 nn = normalize(mat3(sk)*n);
   vRoot = position; vCol = col*col; vN = normalize(nn+mat3(sk)*c*.25*h); vH = h; vAo = fur.z; vSh = fur.w; vL = L; vV = uEye-p;
   gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.);
 }`,
   fragmentShader: `precision highp float; varying vec3 vRoot, vCol, vN, vV; varying float vH, vAo, vSh, vL;
 ${RIG.split('vec3 rig')[0]} ${LIGHT}
-uniform float uShut;
+uniform float uShut; varying vec2 vKa;
 vec3 h3(vec3 p){ p = fract(p*vec3(.1031,.1030,.0973)); p += dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
 void main(){
-  float tone = 1.;
+  float tone = 1.; if(vKa.y > .04 && vKa.x > .03 && vKa.x < .97){ if(vH > .001) discard;      // de binnenkant van zijn bek, precies tussen de lippen
+    float ks = vKa.x, open = smoothstep(.05,.5,vKa.y); vec3 kc = mix(vec3(.030,.004,.007), vec3(.20,.045,.055), smoothstep(.30,.02,ks)*.6+smoothstep(.72,.98,ks)*.8);
+    vec2 t = vec2(vRoot.x/.021, (ks-1.02)/.52); float tr = length(t), ti = smoothstep(1.,.86,tr)*open; kc = mix(kc, mix(vec3(.62,.22,.25), vec3(.40,.10,.13), smoothstep(.2,1.,tr)+.5*smoothstep(.10,.0,abs(t.x))*step(-.8,t.y)), ti);
+    gl_FragColor = vec4(kc,1.); ${TAIL} return; }
   if(vH > .001){
     if(vL < .004) discard;
     vec3 q = vRoot*42.; vec3 id = floor(q); vec3 c = (id+.25+.5*h3(id+7.)) /42.;       // plukken: haren trekken naar elkaar toe
@@ -118,16 +124,16 @@ const furMesh = new T.Mesh(shell, furMat); furMesh.frustumCulled = false; fox.ad
   g.setAttribute('nrm', inst(D.hair.nrm, 3, true)); g.setAttribute('col', new T.InstancedBufferAttribute(tekening(P, 15, hbi, hbw, new Uint8Array(bytes(D.hair.col)), n, true), 3, true)); g.setAttribute('fur', inst(D.hair.fur, 2)); g.setAttribute('bw', inst(D.hair.bw, 4)); g.setAttribute('bi', new T.InstancedBufferAttribute(new Uint8Array(bytes(D.hair.bi)), 4));
   const m = new T.Mesh(g, new T.ShaderMaterial({
     uniforms: U, side: T.DoubleSide,
-    vertexShader: `attribute vec3 p0,p1,p2,p3,p4,nrm,col; attribute vec2 fur; uniform float uMess, uZet; varying vec3 vC; ${RIG} ${SKIN} ${LIGHT}
+    vertexShader: `attribute vec3 p0,p1,p2,p3,p4,nrm,col; attribute vec2 fur; uniform float uMess, uZet; varying vec3 vC; ${RIG} ${SKIN} ${LIGHT} ${KAAK}
 void main(){ mat4 sk = skin(); float k = position.y, t = k/4.;
   vec3 a = k<.5?p0:k<1.5?p1:k<2.5?p2:k<3.5?p3:p4, b = k<.5?p1:k<1.5?p2:k<2.5?p3:p4; if(k>3.5) a = p3;
   vec3 p = k>3.5?p4:a; float q = uPress*exp(-dot(p0-uTouch,p0-uTouch)/.010);
   p += (uStroke*.4-nrm*.25)*q*t*length(p4-p0); p += uMess*.45*t*length(p4-p0)*sin(p0.yzx*vec3(161.,153.,167.)+p0.zxy*97.); p = mix(p, p0+nrm*t*(length(p4-p0)*1.25+.02), uZet*.85);
-  vec3 w = rig(p, sk), w2 = rig(p+(b-a), sk);
+  vec3 pb = p+(b-a); if(uGaap > .001){ p = kaak(p, p0); pb = kaak(pb, p0); } vec3 w = rig(p, sk), w2 = rig(pb, sk);
   vec3 s = normalize(cross(w2-w, uEye-w)+1e-6); w += s*position.x*.00105*(1.-t*.85);
   vec3 n = normalize(mat3(sk)*nrm+vec3(1e-4));
   vC = lit(col*col, n, fur.x, fur.y, mix(.55,1.3,t));
-  gl_Position = projectionMatrix*modelViewMatrix*vec4(w,1.); }`,
+  gl_Position = projectionMatrix*modelViewMatrix*vec4(w,1.); if(uGaap > .001 && vKa.y > .04 && vKa.x > .03 && vKa.x < .97) gl_Position = vec4(2.,2.,2.,1.); }`,
     fragmentShader: `varying vec3 vC; void main(){ gl_FragColor = vec4(vC,1.); ${TAIL} }`
   })); m.frustumCulled = false; fox.add(m);
 }
@@ -159,8 +165,10 @@ void main(){ vec3 l = normalize(vL), g = normalize(uGaze+vec3(uOut*.08,0.,0.));
   m.position.set(...e.c); head.add(m);
 }
 // zijn bek van binnen: alleen te zien als hij gaapt
-const gaapG = new T.Group(); { const m = (geo, c, x, y, z, sx = 1, sy = 1, sz = 1) => { const q = new T.Mesh(geo, new T.MeshBasicMaterial({ color: c })); q.position.set(x, y, z); q.scale.set(sx, sy, sz); gaapG.add(q); return q; }, b = new T.SphereGeometry(1, 24, 16), k = new T.ConeGeometry(1, 1, 10);
-  m(b, '#6f6a69', 0, .014, -.012, .058, .030, .065); m(b, '#5b1c22', 0, .002, 0, .052, .030, .062); m(b, '#2c0a0d', 0, -.006, .012, .040, .027, .040); m(b, '#c9606d', 0, -.018, -.030, .030, .020, .026); m(b, '#d9747f', 0, -.022, -.036, .024, .019, .018); for (const x of [-.025, .025]) { const t = m(k, '#fff6e6', x, -.024, .036, .007, .028, .007); t.rotation.x = -Math.PI / 2; } gaapG.position.set(0, -.555, .640); gaapG.visible = false; head.add(gaapG); }
+const gaapG = new T.Group(), kaakG = new T.Group(); { const k = new T.ConeGeometry(1, 1, 12), tand = new T.MeshBasicMaterial({ color: '#f1e8d6' }), m = (x, y, z, d, l, g, op) => { const q = new T.Mesh(k, tand); q.position.set(x, y, z); q.scale.set(d, l, d); q.rotation.x = op * Math.PI / 2; g.add(q); };
+  for (const s of [-1, 1]) { m(s * .0185, -.588, .673, .0040, .020, gaapG, -1); }
+  kaakG.position.set(0, -.50, .668); gaapG.add(kaakG); gaapG.visible = false; head.add(gaapG); }
+const gaap = o => { U.uGaap.value = o; gaapG.visible = o > .25; kaakG.rotation.x = o; };
 
 // ---------- het huis: woonkamer, eettafel en keuken (de bank kijkt naar +z, de tv hangt op +z)
 const KS = .31;                       // Fox is een kitten: klein ten opzichte van de kamer
@@ -862,7 +870,7 @@ function zveld() {      // afstand tot de laadplek, voor de weg terug
 }
 function zterug() { const Z = ZUIG; if (Math.hypot(Z.x - DOK.x, Z.z - DOK.z) < .28) return [DOK.x, DOK.z]; const f = Z.veld ??= zveld(), i = Math.floor((Z.x - X0) / CEL), j = Math.floor((Z.z - Z0) / CEL); let best = null, bd = 1e9; for (let a = -2; a < 3; a++) for (let b = -2; b < 3; b++) { const u = i + a, v = j + b; if ((!a && !b) || u < 0 || v < 0 || u >= NX || v >= NZ) continue; const q = f[u + NX * v]; if (q < bd && zvrij((cx(u) + Z.x) / 2, (cz(v) + Z.z) / 2)) { bd = q; best = [cx(u), cz(v)]; } } return best || [DOK.x, DOK.z]; }
 const zrijdt = () => ZUIG.s === 'rij' || ZUIG.s === 'terug';
-const zpiep = (...n) => { if (!on || !ac) return; n.forEach((f, i) => { const t = ac.currentTime + i * .11, o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.035, t); g.gain.exponentialRampToValueAtTime(.0005, t + .10); o.connect(g).connect(naarBuiten()); o.start(t); o.stop(t + .11); }); };
+const zpiep = (...n) => { if (!on || !ac) return; n.forEach((f, i) => { const t = ac.currentTime + i * .11, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.0005, t + .10); o.connect(g).connect(naarBuiten()); o.start(t); o.stop(t + .11); }); };
 function zknop() { const Z = ZUIG; if (vrHoofd()?.red) return redRaak(VRL.d); if (zrijdt()) { Z.s = 'uit'; Z.t = role === 'fox' ? 18 : 45; zpiep(880, 440); if (role === 'fox') ev('zuiguit'); say('Bliep. De stofzuiger staat uit', 2.4); Z.jaag = 0; zgrap(false); } else { Z.s = 'rij'; Z.t = 60; Z.doel = null; zpiep(520, 780, 1040); say('Bliep! De stofzuiger gaat rijden', 2.4); lawaai(.08); zgrap(true); } }
 const zuigTik = () => { if (role !== 'fox' || AL.s === 3) return; const dx = ZUIG.x - F.x, dz = ZUIG.z - F.z, d = Math.hypot(dx, dz); if (ZUIG.mee || (F.y < .08 && d < .38 && (dx * Math.sin(F.h) + dz * Math.cos(F.h)) / d > .4)) zknop(); };
 // voor het verhaal: hij wacht op een open plek, nooit onder de bank of een tafel waar Fox niet op zijn rug kan
@@ -916,7 +924,7 @@ function zuigStap(dt) {
   if (dt > 0 && vrHoofd()?.red) redSchuif(dt); zetZB(); const g = Z.g; g.position.set(Z.x, zrijdt() ? Math.sin(G.klok * 60) * .0006 : 0, Z.z); g.rotation.y = Z.h; Z.sch.position.x = Z.x; Z.sch.position.z = Z.z; if (zrijdt()) { Z.borstels[0].rotation.y += dt * 14; Z.borstels[1].rotation.y -= dt * 14; } Z.led.color.set(Z.s === 'uit' ? '#ff5a45' : Z.s === 'dok' ? '#57d38c' : '#59b7ff');
   if (dt > 0) { const b = zlijf, dx = Z.x - b.position.x, dz = Z.z - b.position.z; if (Math.hypot(dx, dz) > .3) { b.position.set(Z.x, ZH / 2, Z.z); b.velocity.setZero(); } else b.velocity.set(dx / dt, 0, dz / dt); }
   if (ac && on && !Z.gn) { const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 118; o2.type = 'triangle'; o2.frequency.value = 237; f.type = 'lowpass'; f.frequency.value = 520; Z.gn = ac.createGain(); Z.gn.gain.value = 0; o.connect(f); o2.connect(f); f.connect(Z.gn).connect(naarBuiten()); o.start(); o2.start(); }
-  if (Z.gn) Z.gn.gain.setTargetAtTime(on && zrijdt() && !kast ? .05 / (1 + dF() * 1.6) : 0, ac.currentTime, .12);
+  if (Z.gn) Z.gn.gain.setTargetAtTime(on && zrijdt() && !kast ? .034 * Math.max(0, 1 / (1 + dF() * 1.6) - .22) : 0, ac.currentTime, .12);
 }
 
 // ---------- dag en nacht: het licht in huis volgt de klok van het toestel
@@ -1525,7 +1533,7 @@ const rinkel = () => { if (!on || !ac) return; for (let i = 0; i < 6; i++) { con
 const bump = v => { if (!on || !ac) return; const n = ac.createBufferSource(), len = ac.sampleRate * .16 | 0, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / len * 7) * v; n.buffer = b; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1100; n.connect(f).connect(naarBuiten()); n.start(); };
 const STEM = [1.55, 1.38, 1.24, 1.12, 1.02, .90], meow = (p = 1, vol = 1) => { if (!on || !ac) return; const st_ = STEM[niv()] || 1, dl = clamp(1.5 - st_ * .52, .6, 1.05); p = Math.min(p * st_, 2.3); const t = ac.currentTime, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(560 * p, t); o.frequency.linearRampToValueAtTime(820 * p, t + .14 * dl); o.frequency.linearRampToValueAtTime(520 * p, t + .5 * dl); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(2100, t + .16 * dl); f.frequency.linearRampToValueAtTime(800, t + .5 * dl); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.42 * vol, t + .07 * dl); g.gain.linearRampToValueAtTime(0, t + .52 * dl); o.connect(f).connect(g).connect(naarBuiten()); o.start(t); o.stop(t + .55 * dl); };
 // alles gaat via een versterker met begrenzer: goed te horen op een telefoon, zonder kraken
-let uitGang = null; function naarBuiten() { if (uitGang?.context !== ac) { const c = ac.createDynamicsCompressor(); c.threshold.value = -12; c.knee.value = 8; c.ratio.value = 10; c.attack.value = .002; c.release.value = .12; uitGang = ac.createGain(); uitGang.gain.value = 2.6; uitGang.connect(c); c.connect(ac.destination); } return uitGang; }
+let uitGang = null; function naarBuiten() { if (uitGang?.context !== ac) { const c = ac.createDynamicsCompressor(); c.threshold.value = -12; c.knee.value = 8; c.ratio.value = 10; c.attack.value = .002; c.release.value = .12; uitGang = ac.createGain(); uitGang.gain.value = 1.25; uitGang.connect(c); c.connect(ac.destination); } return uitGang; }
 // op een iPhone met de stille stand aan zwijgt een webpagina, tenzij we zeggen dat dit afspelen is; oudere toestellen krijgen een onhoorbaar geluidje
 let stilte = null; const speelStand = aan => { try { if (navigator.audioSession) { navigator.audioSession.type = aan ? 'playback' : 'auto'; return; } } catch {} if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))) return; try { if (!stilte) { const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => { b[o + i] = c.charCodeAt(0); }); w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44); stilte = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); stilte.loop = true; stilte.setAttribute('playsinline', ''); } aan ? stilte.play()?.catch?.(() => {}) : stilte.pause(); } catch {} };
 // volledig scherm: alleen zichtbaar waar de browser het kan en het spel nog niet als app draait
@@ -1981,7 +1989,7 @@ function step(dt, now, draw = true) {
   if (sayT > 0 && (sayT -= dt) <= 0) $('say').classList.remove('on');
   turn.updateMatrixWorld(true); U.uEye.value.copy(fox.worldToLocal(v1.copy(cam.position)));
   v1.copy(KEYW).applyAxisAngle(UP, -F.h).applyAxisAngle(XAS, F.tilt); U.uKey.value.set(v1.x, -v1.z, v1.y);
-  if (gain) gain.gain.setTargetAtTime(on ? Math.max(joy, F.lie * .35) * .9 : 0, ac.currentTime, .2);
+  if (gain) gain.gain.setTargetAtTime(on && (pet || F.str?.k === 'kop') ? .16 + .14 * joy : 0, ac.currentTime, .35);
   { const d = Math.hypot(cam.position.x - F.x, cam.position.y - F.y - .1, cam.position.z - F.z), w = Math.max(11, Math.round(uMax * (1 - .42 * clamp((d - .45) / .75, 0, 1)))); if (Math.abs(w - uLayers.value) > 1 || w === uMax) uLayers.value = w; }      // van verder weg zijn minder haarlaagjes genoeg
   shell.instanceCount = uLayers.value; if (draw) { R.render(scene, cam); if (VRL.foto === 1) boekFoto(); if (GEHS.wil) { const f = GEHS.wil; GEHS.wil = null; f(); } }
 }
@@ -2443,7 +2451,7 @@ function mzMaat(c, uit, S, nr, t, ronde = 0) {
 }
 const mzWat = () => { if (role !== 'fox') return DAG.n > .5 ? 'nacht' : 'thuis'; if (kast || HS.aan) return DAG.n > .5 ? 'nacht' : 'thuis'; if (LV.s && LV.s !== 'klaar') return 'baas'; if (RO.s === 'speel') return RONDES[RO.k].muz || 'baas'; if (VRL.h >= 0) return VRL.fase === 'groei' || VRL.fase === 'eind' ? 'slaap' : vrHoofd()?.baas ? 'baas' : 'h' + VRL.h; return DAG.n > .5 ? 'nacht' : 'vrij'; };
 function muziekStap() {      // in de beeldlus: steeds een halve maat vooruit plannen
-  if (!ac || ac.state !== 'running') return; if (!MZ.bus) { if (!MZ.aan) return; MZ.bus = ac.createGain(); MZ.bus.gain.value = 0; const e = ac.createDelay(1), f = ac.createBiquadFilter(), g = ac.createGain(), h = ac.createGain(); e.delayTime.value = .29; f.type = 'lowpass'; f.frequency.value = 2200; g.gain.value = .26; h.gain.value = .95; MZ.bus.connect(h).connect(ac.destination); MZ.bus.connect(e); e.connect(f).connect(g); g.connect(e); g.connect(h); }
+  if (!ac || ac.state !== 'running') return; if (!MZ.bus) { if (!MZ.aan) return; MZ.bus = ac.createGain(); MZ.bus.gain.value = 0; const e = ac.createDelay(1), f = ac.createBiquadFilter(), g = ac.createGain(), h = ac.createGain(); e.delayTime.value = .29; f.type = 'lowpass'; f.frequency.value = 2200; g.gain.value = .26; h.gain.value = .55; MZ.bus.connect(h).connect(ac.destination); MZ.bus.connect(e); e.connect(f).connect(g); g.connect(e); g.connect(h); }
   const mist = Object.keys(MZK).find(k => !MZ.B[k]); if (mist) { if (MZ.aan && ++MZ.bouw % 12 === 0) MZ.B[mist] = mzKlank(ac, mist); return; }
   const nu = ac.currentTime, wil = MZ.aan ? mzWat() : ''; if (wil !== MZ.st) { if (!MZ.uit) { MZ.uit = nu + (wil === 'baas' ? .25 : .7); MZ.bus.gain.cancelScheduledValues(nu); MZ.bus.gain.setTargetAtTime(0, nu, wil === 'baas' ? .06 : .2); } if (nu < MZ.uit) return; MZ.in?.disconnect(); MZ.in = null; MZ.st = wil; MZ.uit = 0; MZ.n = 0; if (!wil) return; MZ.in = ac.createGain(); MZ.in.connect(MZ.bus); MZ.tik = nu + .08; MZ.bus.gain.cancelScheduledValues(nu); MZ.bus.gain.setTargetAtTime(1, nu, .05); }
   else if (MZ.uit) { MZ.uit = 0; MZ.bus.gain.cancelScheduledValues(nu); MZ.bus.gain.setTargetAtTime(1, nu, .15); }
@@ -2452,9 +2460,9 @@ function muziekStap() {      // in de beeldlus: steeds een halve maat vooruit pl
 // ---------- geluiden van het huis: heel zacht, en alleen dichtbij te horen
 const HG = { l: null, t: 3, t2: 6, t3: 9 };
 function huisStap(dt) {
-  if (!ac || ac.state !== 'running') return; if (!HG.l) { if (!on) return; ruis(.003, 'lowpass', 300, .05); if (!RB) return; const lus = (soort, f, q) => { const n = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = RB; n.loop = true; b.type = soort; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; n.connect(b).connect(g).connect(naarBuiten()); n.start(0, Math.random() * .5); return { g, b, v: 0 }; }; HG.l = { kraan: lus('bandpass', 1500, .5), tv: lus('bandpass', 620, .8), wind: lus('bandpass', 330, 1.4), koel: lus('bandpass', 196, 9) }; }
+  if (!ac || ac.state !== 'running') return; if (!HG.l) { if (!on) return; ruis(.003, 'lowpass', 300, .05); if (!RB) return; const lus = (soort, f, q) => { const n = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = RB; n.loop = true; b.type = soort; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; n.connect(b).connect(g).connect(naarBuiten()); n.start(0, Math.random() * .5); return { g, b, v: 0 }; }; HG.l = { kraan: lus('bandpass', 1500, .5), tv: lus('bandpass', 620, .8), wind: lus('bandpass', 330, 1.4), koel: null }; }
   const L = HG.l, stil = !on || kast || AL.s === 3, bij_ = (x, z, r) => { const k = clamp(1 - Math.hypot(F.x - x, F.z - z) / r, 0, 1); return k * k; }, zet = (k, v) => { if (stil) v = 0; const l = L[k]; if (Math.abs(v - l.v) > .0006) { l.v = v; l.g.gain.setTargetAtTime(v, ac.currentTime, .25); } }, G_ = G.klok, nachtk = clamp(DAG.n * 2 - .6, 0, 1);
-  zet('kraan', KRAAN.m > .1 ? .012 + .045 * bij_(KRAAN.x, KRAAN.z, 4) : 0); zet('tv', tvUitKnop() || HS.aan || LV.s ? 0 : .030 * bij_(.55, 2.5, 3.2) * (.65 + .35 * Math.sin(G_ * .9) * Math.sin(G_ * 2.3))); zet('wind', (.004 + .013 * nachtk) * (.6 + .4 * Math.sin(G_ * .37)) + .016 * nachtk * bij_(2.9, .2, 3)); zet('koel', .030 * bij_(-7.6, 2.3, 3.2));
+  zet('kraan', KRAAN.m > .1 ? .012 + .045 * bij_(KRAAN.x, KRAAN.z, 4) : 0); zet('tv', tvUitKnop() || HS.aan || LV.s ? 0 : .030 * bij_(.55, 2.5, 3.2) * (.65 + .35 * Math.sin(G_ * .9) * Math.sin(G_ * 2.3))); zet('wind', (.002 + .005 * nachtk) * (.6 + .4 * Math.sin(G_ * .37)) + .008 * nachtk * bij_(2.9, .2, 3));
   if (stil || LV.s) return; const toon = (f0, f1, d, v, na = 0, s = 'sine') => { const t = ac.currentTime + na, o = ac.createOscillator(), g = ac.createGain(); o.type = s; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + d * .25); g.gain.linearRampToValueAtTime(0, t + d); o.connect(g).connect(naarBuiten()); o.start(t); o.stop(t + d + .02); };
   if ((HG.t -= dt) <= 0) { if (DAG.n < .45) { HG.t = 7 + Math.random() * 12; const h = 2500 + Math.random() * 900, v = .006 + .012 * bij_(2.9, .2, 5); for (let i = 0, n = 2 + Math.random() * 4 | 0; i < n; i++) toon(h * (1 + .12 * Math.random()), h * (i % 2 ? 1.25 : .85), .09, v, i * (.13 + Math.random() * .04)); } else { HG.t = 22 + Math.random() * 25; const v = .010 + .012 * bij_(2.9, .2, 5); toon(400, 372, .32, v); toon(392, 372, .22, v * .8, .55); toon(400, 350, .75, v, .85); } }
   if ((HG.t2 -= dt) <= 0) { HG.t2 = 2.5 + Math.random() * 5; const k = CV.s === 'kooi' ? bij_(CAGE.x, CAGE.z, 2.4) : 0; if (k > .05) for (let i = 0; i < 5; i++) ruis(.035 * k, 'bandpass', 2600 + Math.random() * 1500, .05, 1.2, 0, i * .11 + Math.random() * .05); }
@@ -2482,18 +2490,18 @@ function hsAan() {
   if (role !== 'fox') setRole('fox'); for (const k of ['verp', 'boekp', 'plakp', 'meerp', 'klaar', 'menup', 'grapp', 'groeip', 'lavakies', 'uitp', 'deelp', 'lavaklaar']) $(k).hidden = true; vrStop(); lavaUit(); rondeUit(); if (kast) openKast(false); losLaten(); if (TVG.s) tvStop(); if (GAG.s) grapUit(); alarmUit(); klap(false); WIJS.m = null; $('say').classList.remove('on'); sayT = 0;
   hsKiesBeeld(); HS.aan = true; HS.kast = false; document.body.classList.add('thuis'); document.body.classList.remove('weg'); $('thuis').hidden = false; $('hthuis').hidden = true; hsTekst(); hsZet();
 }
-function hsDicht() { HS.aan = false; F.slpV = null; if (F.klim) { F.klim = null; F.on = false; } F.tilt = 0; tv.material.color.setScalar(1); HS.fase = ''; F.dut = 0; F.wantSit = false; stick.x = stick.y = 0; gaapG.visible = false; VRL.kaan = false; VRL.k = VRL.kv = 0; blikWas = true; cy = F.h; kijk.el = .2; document.body.classList.remove('thuis', 'weg'); $('thuis').hidden = true; $('hthuis').hidden = false; }
+function hsDicht() { HS.aan = false; F.slpV = null; if (F.klim) { F.klim = null; F.on = false; } F.tilt = 0; tv.material.color.setScalar(1); HS.fase = ''; F.dut = 0; F.wantSit = false; stick.x = stick.y = 0; gaap(0); VRL.kaan = false; VRL.k = VRL.kv = 0; blikWas = true; cy = F.h; kijk.el = .2; document.body.classList.remove('thuis', 'weg'); $('thuis').hidden = true; $('hthuis').hidden = false; }
 function hsKies(k) { if (!HS.aan || HS.fase === 'komt') return; if (k === 'verhaal' && VRL.wh < 0 && VRL.af > 6) return vrToon(); HS.uit = k; HS.fase = 'komt'; HS.t = 0; HS.gp = -1; document.body.classList.add('weg'); meow(1.2 - .05 * niv()); }
 function hsStap(dt, now) {
   if (!HS.aan) { F.wak = 0; return; } if (kast) { HS.kast = true; VRL.k = 0; return; } if (HS.kast) { HS.kast = false; hsTekst(); hsZet(); }
-  const e = (a, b, k) => a + (b - a) * (1 - Math.exp(-k * dt)); HS.t += dt; stick.x = stick.y = 0; for (const k in keys) keys[k] = 0; hsCam(now); if (HS.sc === 'boom' || HS.sc === 'tv') { gaapG.visible = false; HS.g = 0; return hsActie(dt, now); } const kijkt = Math.atan2(VRL.kp.x - F.x, VRL.kp.z - F.z) - F.h;
+  const e = (a, b, k) => a + (b - a) * (1 - Math.exp(-k * dt)); HS.t += dt; stick.x = stick.y = 0; for (const k in keys) keys[k] = 0; hsCam(now); if (HS.sc === 'boom' || HS.sc === 'tv') { gaap(0); HS.g = 0; return hsActie(dt, now); } const kijkt = Math.atan2(VRL.kp.x - F.x, VRL.kp.z - F.z) - F.h;
   if (HS.fase === 'komt') { F.wak = 1; F.dut = 0; F.wantSit = false; HS.gp = -1; HS.lid = 0; HS.ly = Math.atan2(Math.sin(kijkt), Math.cos(kijkt)); HS.lp = -.10; cy = 0; if (HS.t > .75 && F.lie < .3 && F.z < REST.z + .24) stick.y = -.5; if (HS.t > 1.75) $('sluier').classList.add('on'); if (HS.t > 2.1) { const k = HS.uit; hsDicht(); if (k === 'verhaal') vrStart(VRL.wh >= 0 ? VRL.wh : VRL.af, VRL.wh >= 0 ? VRL.ws : 0); $('sluier').classList.remove('on'); } }
   else if (HS.sc === 'droom' && !(joy > .3)) { F.dut = 9; F.wantSit = true; F.wak = 0; HS.fase = 'wacht'; HS.gp = -1; }
   else { F.dut = 5; F.wantSit = true; if (HS.fase === 'slaapt' && HS.t > 1.1) HS.fase = 'wacht'; const w = HS.fase === 'wacht'; F.wak = e(F.wak || 0, w ? 1 : 0, 2.2);
     if (w && HS.gp < 0 && (HS.gaapT -= dt) < 0) { HS.gp = 0; HS.gaapT = 9 + Math.random() * 7; } if (HS.gp >= 0 && (HS.gp += dt / 2.3) >= 1) HS.gp = -1;
     if ((HS.knT -= dt) < 0) { HS.knT = 4 + Math.random() * 4; if (HS.gp < 0) HS.kn = 1; } HS.kn = Math.max(0, HS.kn - dt / 1.5);      // langzaam knipperen: zo zegt een kat dat hij je lief vindt
     if ((HS.yT -= dt) < 0) { HS.y = HS.y ? 0 : (Math.random() < .5 ? -1 : 1) * (.45 + Math.random() * .3); HS.yT = HS.y ? 1.3 : 4 + Math.random() * 4; } }
-  const o = HS.g = HS.gp >= 0 ? sm(clamp(HS.gp / .28, 0, 1)) * sm(clamp((1 - HS.gp) / .30, 0, 1)) : 0; gaapG.visible = o > .02; gaapG.scale.set(.55 + .45 * o, .6 + .4 * o, Math.max(.02, o)); gaapG.position.z = .652 - .030 * o;
+  const o = HS.g = HS.gp >= 0 ? sm(clamp(HS.gp / .28, 0, 1)) * sm(clamp((1 - HS.gp) / .30, 0, 1)) : 0; gaap(o);
   if (HS.fase !== 'komt') { const w = F.wak; HS.lid = w < .3 ? 1 : Math.max(o, Math.sin(HS.kn * Math.PI) * .95, joy > .3 ? .7 : .10); HS.ly = w > .1 ? Math.atan2(Math.sin(kijkt), Math.cos(kijkt)) + (o > .05 ? 0 : HS.y) : 0; HS.lp = w > .1 ? -.05 - .42 * o : 0; }
 }
 $('hverder').onclick = () => hsKies('verhaal'); $('hvrij').onclick = () => hsKies('vrij'); $('hmijn').onclick = () => { if (HS.fase !== 'komt') openKast(true); }; $('hthuis').onclick = () => { menuToe(); $('sluier').classList.add('on'); setTimeout(() => { hsAan(); $('sluier').classList.remove('on'); }, 260); };
