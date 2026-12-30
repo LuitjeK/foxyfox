@@ -47,7 +47,7 @@ const TAIL = `
 
 // ---------- vacht in lagen: elke laag is een doorsnede van alle haren
 const MAXL = 30;
-const bodyPos = pos(D.body.pos), bodyVol = new Uint16Array(bytes(D.body.idx)), bodyVer = new Uint16Array(bytes(D.body.ver)), bodyIdx = new T.BufferAttribute(new Uint16Array([...bodyVol, ...bodyVer]), 1);      // twee keer hetzelfde lijf: dichtbij met alle vlakjes, van een afstandje met minder
+const bodyPos = pos(D.body.pos), bodyVol = new Uint16Array(bytes(D.body.idx)), bodyVer = D.body.ver ? new Uint16Array(bytes(D.body.ver)) : bodyVol, bodyIdx = new T.BufferAttribute(new Uint16Array([...bodyVol, ...bodyVer]), 1);      // twee keer hetzelfde lijf: dichtbij met alle vlakjes, van een afstandje met minder
 const shell = new T.InstancedBufferGeometry(); shell.setIndex(bodyIdx); shell.setDrawRange(0, bodyVol.length);
 shell.setAttribute('position', new T.BufferAttribute(bodyPos, 3)); shell.setAttribute('normal', i8(D.body.nrm));
 shell.setAttribute('comb', i8(D.body.dir)); shell.setAttribute('fur', u8(D.body.fur, 4)); shell.setAttribute('bi', new T.BufferAttribute(new Uint8Array(bytes(D.body.bi)), 4)); shell.setAttribute('bw', u8(D.body.bw, 4));
